@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>معاينة سطح المكتب</title>
+<style>
+  html,body{margin:0;padding:0;width:1600px;height:900px;overflow:hidden;background:#080a10}
+  .wall{position:fixed;inset:0;background:url(wall.png) center/cover no-repeat}
+  iframe{position:absolute;border:0;background:transparent;color-scheme:light}
+</style>
+</head>
+<body>
+<div class="wall"></div>
+<!-- العمود الأول: ملاصق للحافة اليمنى -->
+<iframe src="index.html?w=clock&demo=1" style="left:1264px;top:24px;width:320px;height:172px"></iframe>
+<iframe src="index.html?w=cpu&demo=1"   style="left:1276px;top:206px;width:308px;height:182px"></iframe>
+<iframe src="index.html?w=gpu&demo=1"   style="left:1276px;top:398px;width:308px;height:182px"></iframe>
+<iframe src="index.html?w=ram&demo=1"   style="left:1276px;top:590px;width:308px;height:182px"></iframe>
+<!-- العمود الثاني بعد امتلاء الشاشة -->
+<iframe src="index.html?w=net&demo=1"   style="left:934px;top:24px;width:320px;height:196px"></iframe>
+<iframe src="index.html?w=temp&demo=1"  style="left:946px;top:230px;width:308px;height:182px"></iframe>
+<iframe src="index.html?w=disk&demo=1"  style="left:934px;top:422px;width:340px;height:220px"></iframe>
+</body>
+</html>

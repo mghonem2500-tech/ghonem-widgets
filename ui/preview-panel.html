@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>معاينة لوحة التحكم</title>
+<style>
+  html,body{margin:0;padding:0;width:1180px;height:780px;overflow:hidden;background:#080a10}
+  .wall{position:fixed;inset:0;background:url(wall.png) center/cover no-repeat}
+  .blur{position:fixed;inset:0;background:rgba(4,5,8,.45);backdrop-filter:blur(6px)}
+  iframe{position:absolute;left:70px;top:45px;width:460px;height:700px;border:0;background:transparent}
+</style>
+</head>
+<body>
+<div class="wall"></div><div class="blur"></div>
+<iframe src="index.html?panel=1&demo=1"></iframe>
+</body>
+</html>

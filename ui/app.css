@@ -1,0 +1,307 @@
+/* ===== ودجات النظام — الأنماط ===== */
+:root{
+  --gold:#d8b877;
+  --gold-2:#f3dfae;
+  --gold-3:#c9a15c;
+  --card-1:rgba(27,29,36,.90);
+  --card-2:rgba(12,13,17,.95);
+  --line:rgba(216,184,119,.20);
+  --txt:#f4f1ea;
+  --muted:rgba(244,241,234,.55);
+  --radius:18px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+body{
+  font-family:"Segoe UI","Dubai","Noto Sans Arabic","Tahoma",sans-serif;
+  color:var(--txt);
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+  padding:10px;
+  user-select:none;
+  cursor:default;
+}
+body.panel-body{padding:0;overflow:hidden}
+
+/* ---------- البطاقة ---------- */
+.card{
+  position:relative;
+  height:100%;
+  border-radius:var(--radius);
+  padding:13px 15px;
+  display:flex;flex-direction:column;gap:9px;
+  background:linear-gradient(158deg,var(--card-1),var(--card-2));
+  border:1px solid var(--line);
+  box-shadow:
+    0 22px 44px -26px rgba(0,0,0,.92),
+    0 1px 0 rgba(255,255,255,.07) inset,
+    0 0 0 1px rgba(255,255,255,.02) inset;
+  backdrop-filter:blur(22px) saturate(135%);
+  overflow:hidden;
+  animation:cardIn .6s cubic-bezier(.2,.85,.2,1) both;
+  transition:transform .45s cubic-bezier(.2,.85,.2,1), border-color .45s ease, box-shadow .45s ease;
+}
+.card:hover{
+  transform:translateY(-2px);
+  border-color:rgba(216,184,119,.34);
+  box-shadow:0 30px 56px -26px rgba(0,0,0,.95), 0 0 0 1px rgba(216,184,119,.06) inset, 0 1px 0 rgba(255,255,255,.09) inset;
+}
+.card::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(120% 80% at 80% -20%, rgba(216,184,119,.10), transparent 60%);
+}
+.card .sheen{
+  position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(115deg,transparent 34%,rgba(255,255,255,.05) 47%,transparent 60%);
+  transform:translateX(-130%);
+  animation:sheen 11s ease-in-out infinite;
+}
+@keyframes cardIn{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes sheen{0%,72%{transform:translateX(-130%)}88%,100%{transform:translateX(130%)}}
+
+/* ---------- الترويسة ---------- */
+.head{display:flex;align-items:center;gap:8px;font-size:12px;min-height:18px}
+.head .dot{
+  width:6px;height:6px;border-radius:50%;flex:0 0 auto;
+  background:linear-gradient(180deg,var(--gold-2),var(--gold-3));
+  box-shadow:0 0 10px rgba(216,184,119,.8);
+  animation:pulse 3.4s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{opacity:.75}50%{opacity:1;box-shadow:0 0 14px rgba(216,184,119,1)}}
+.head .name{color:rgba(244,241,234,.80);font-weight:600;letter-spacing:.1px}
+.head .badge{
+  margin-inline-start:auto;font-size:10.5px;line-height:1;
+  color:rgba(216,184,119,.88);background:rgba(216,184,119,.08);
+  border:1px solid rgba(216,184,119,.16);padding:3px 8px;border-radius:999px;
+  white-space:nowrap;
+}
+.head .tools{display:flex;gap:6px;margin-inline-start:auto}
+.head .badge + .tools{margin-inline-start:8px}
+.tool{
+  width:18px;height:18px;border-radius:6px;border:1px solid rgba(255,255,255,.10);
+  background:rgba(255,255,255,.04);color:rgba(244,241,234,.6);
+  display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1;
+  opacity:0;transition:opacity .25s ease,background .2s ease,color .2s ease;cursor:pointer;
+}
+.card:hover .tool{opacity:1}
+.tool:hover{background:rgba(216,184,119,.16);color:#fff;border-color:rgba(216,184,119,.4)}
+
+/* ---------- القياس ---------- */
+.metric{display:flex;align-items:center;gap:12px;flex:1;min-height:0}
+.side{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;justify-content:center}
+.num{font-size:25px;font-weight:300;letter-spacing:-.6px;line-height:1;font-variant-numeric:tabular-nums}
+.num small{font-size:11.5px;font-weight:400;color:var(--muted);margin-inline-start:3px;letter-spacing:0}
+.sub{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- المقياس الدائري ---------- */
+.gauge{width:88px;height:88px;flex:0 0 auto;overflow:visible}
+.gauge circle{fill:none;stroke-width:7;stroke-linecap:round}
+.gauge .track{stroke:rgba(255,255,255,.075)}
+.gauge .val{transition:stroke-dashoffset .95s cubic-bezier(.22,1,.36,1)}
+.gaugeTxt{font-size:22px;font-weight:300;fill:#f4f1ea;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.gaugeSub{font-size:8.5px;fill:rgba(244,241,234,.5)}
+
+/* ---------- المخطط الخطي ---------- */
+.spark{width:100%;height:32px;display:block;overflow:visible}
+.spark .line{fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.spark .area{fill:rgba(216,184,119,.10);stroke:none}
+
+/* ---------- الأشرطة ---------- */
+.bar{height:5px;border-radius:99px;background:rgba(255,255,255,.075);overflow:hidden}
+.bar i{
+  display:block;height:100%;border-radius:99px;width:0;
+  background:linear-gradient(90deg,var(--gold-3),var(--gold-2));
+  box-shadow:0 0 12px rgba(216,184,119,.45);
+  transition:width .9s cubic-bezier(.22,1,.36,1);
+}
+
+/* ---------- الساعة ---------- */
+.clock{justify-content:center;gap:7px}
+.clock-time{
+  font-size:42px;font-weight:200;letter-spacing:-1.4px;line-height:1;font-variant-numeric:tabular-nums;
+  background:linear-gradient(180deg,#ffffff 10%,#e9dcc0 95%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.clock-time .sep{opacity:.45;animation:blink 2s steps(1,end) infinite}
+@keyframes blink{0%,49%{opacity:.45}50%,100%{opacity:.12}}
+.clock-date{font-size:13px;color:rgba(244,241,234,.78);letter-spacing:.2px}
+.clock-hijri{font-size:11px;color:rgba(244,241,234,.42)}
+.clock-sec{height:2px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:2px}
+.clock-sec i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold-3),var(--gold-2));transition:width .95s linear}
+
+/* ---------- الأقراص ---------- */
+.disk-list{display:flex;flex-direction:column;gap:9px;flex:1;justify-content:center}
+.disk-row{display:flex;flex-direction:column;gap:5px}
+.disk-top{display:flex;align-items:baseline;gap:6px;font-size:11.5px}
+.disk-top .dn{font-weight:600;color:rgba(244,241,234,.85);letter-spacing:.3px}
+.disk-top .dv{color:var(--muted);margin-inline-start:auto;font-variant-numeric:tabular-nums;font-size:11px}
+
+/* ---------- الشبكة ---------- */
+.net-row{display:flex;align-items:center;gap:8px;font-size:11.5px}
+.net-row .arrow{width:16px;height:16px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:9px;
+  background:rgba(216,184,119,.10);color:var(--gold);border:1px solid rgba(216,184,119,.16)}
+.net-row .nl{color:var(--muted)}
+.net-row .nv{margin-inline-start:auto;font-variant-numeric:tabular-nums;font-size:13px;font-weight:400}
+
+/* ---------- حالات ---------- */
+.na{display:flex;align-items:center;justify-content:center;flex:1;font-size:11.5px;color:rgba(244,241,234,.38);text-align:center;line-height:1.7}
+
+/* ============================================================
+   لوحة التحكم
+   ============================================================ */
+.panel{
+  height:100%;display:flex;flex-direction:column;
+  background:linear-gradient(165deg,rgba(24,26,33,.97),rgba(10,11,15,.98));
+  border:1px solid rgba(216,184,119,.22);
+  border-radius:16px;overflow:hidden;
+  box-shadow:0 30px 60px -30px rgba(0,0,0,.95), 0 1px 0 rgba(255,255,255,.06) inset;
+}
+.p-head{
+  padding:15px 18px 13px;display:flex;align-items:center;gap:10px;
+  border-bottom:1px solid rgba(255,255,255,.06);
+  background:linear-gradient(180deg,rgba(216,184,119,.07),transparent);
+  cursor:default;
+}
+.p-logo{
+  width:30px;height:30px;border-radius:9px;flex:0 0 auto;
+  background:linear-gradient(150deg,#f3dfae,#c9a15c);
+  display:flex;align-items:center;justify-content:center;color:#1a1206;font-weight:700;font-size:14px;
+  box-shadow:0 6px 16px -6px rgba(216,184,119,.8);
+}
+.p-title{font-size:14px;font-weight:600;letter-spacing:.2px}
+.p-sub{font-size:10.5px;color:var(--muted);margin-top:2px}
+.p-x{
+  margin-inline-start:auto;width:26px;height:26px;border-radius:8px;border:1px solid rgba(255,255,255,.09);
+  background:rgba(255,255,255,.03);color:rgba(244,241,234,.6);cursor:pointer;font-size:12px;
+  display:flex;align-items:center;justify-content:center;transition:.2s;
+}
+.p-x:hover{background:rgba(220,80,80,.18);border-color:rgba(220,80,80,.4);color:#fff}
+.p-body{flex:1;overflow-y:auto;padding:6px 16px 16px}
+.p-body::-webkit-scrollbar{width:6px}
+.p-body::-webkit-scrollbar-thumb{background:rgba(216,184,119,.22);border-radius:99px}
+.p-body::-webkit-scrollbar-track{background:transparent}
+
+.sect{margin-top:15px}
+.sect-h{font-size:10.5px;letter-spacing:1.2px;color:rgba(216,184,119,.75);margin-bottom:9px;font-weight:600}
+.row{
+  display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:11px;
+  background:rgba(255,255,255,.028);border:1px solid rgba(255,255,255,.045);margin-bottom:7px;
+  transition:.22s;
+}
+.row:hover{background:rgba(255,255,255,.05);border-color:rgba(216,184,119,.18)}
+.row.off{opacity:.5}
+.row .ico{
+  width:24px;height:24px;border-radius:7px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+  background:rgba(216,184,119,.10);border:1px solid rgba(216,184,119,.18);font-size:11px;color:var(--gold);
+}
+.row .nm{font-size:12px;color:rgba(244,241,234,.9)}
+.row .sz{font-size:10px;color:rgba(244,241,234,.35);margin-inline-start:auto}
+.arr{display:flex;gap:4px}
+.arr button{
+  width:20px;height:20px;border-radius:6px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);
+  color:rgba(244,241,234,.5);font-size:10px;cursor:pointer;line-height:1;transition:.18s;
+}
+.arr button:hover{color:#fff;border-color:rgba(216,184,119,.45);background:rgba(216,184,119,.14)}
+.sw{width:34px;height:19px;border-radius:99px;background:rgba(255,255,255,.10);position:relative;cursor:pointer;flex:0 0 auto;transition:.28s}
+.sw::after{content:"";position:absolute;top:2px;right:2px;width:15px;height:15px;border-radius:50%;background:#9a9a9a;transition:.28s cubic-bezier(.3,1.4,.5,1)}
+.sw.on{background:linear-gradient(90deg,rgba(216,184,119,.35),rgba(216,184,119,.55))}
+.sw.on::after{right:17px;background:linear-gradient(180deg,#fff,#f3dfae);box-shadow:0 0 8px rgba(243,223,174,.8)}
+
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{
+  padding:7px 11px;border-radius:9px;font-size:11.5px;cursor:pointer;
+  border:1px dashed rgba(216,184,119,.30);background:rgba(216,184,119,.06);color:rgba(244,241,234,.8);
+  transition:.2s;
+}
+.chip:hover{background:rgba(216,184,119,.16);border-style:solid;color:#fff}
+.chip .pl{color:var(--gold);margin-inline-end:4px}
+
+.ctrl{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:11px;background:rgba(255,255,255,.028);border:1px solid rgba(255,255,255,.045);margin-bottom:7px}
+.ctrl .lbl{font-size:12px;color:rgba(244,241,234,.85)}
+.ctrl .val{font-size:11px;color:var(--gold);margin-inline-start:auto;font-variant-numeric:tabular-nums}
+input[type=range]{
+  -webkit-appearance:none;appearance:none;width:100%;height:3px;border-radius:99px;
+  background:linear-gradient(90deg,rgba(216,184,119,.75),rgba(255,255,255,.12));outline:none;margin-top:8px;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:13px;height:13px;border-radius:50%;
+  background:linear-gradient(180deg,#fff,#e8d5a8);box-shadow:0 0 10px rgba(216,184,119,.8);cursor:pointer;
+}
+.btn{
+  width:100%;padding:10px;border-radius:10px;border:1px solid rgba(216,184,119,.35);
+  background:linear-gradient(180deg,rgba(216,184,119,.20),rgba(216,184,119,.10));
+  color:#f7efdd;font-size:12px;font-family:inherit;cursor:pointer;transition:.22s;letter-spacing:.2px;
+}
+.btn:hover{background:linear-gradient(180deg,rgba(216,184,119,.34),rgba(216,184,119,.18));border-color:rgba(216,184,119,.6)}
+.btn.ghost{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.10);color:rgba(244,241,234,.75)}
+.btn.ghost:hover{background:rgba(255,255,255,.07);color:#fff}
+.p-foot{
+  padding:11px 16px;border-top:1px solid rgba(255,255,255,.06);
+  display:flex;align-items:center;gap:8px;font-size:10.5px;color:rgba(244,241,234,.35);
+  background:rgba(0,0,0,.25);
+}
+.p-foot .ver{color:rgba(216,184,119,.7)}
+.stat{font-size:10.5px;color:rgba(244,241,234,.45);margin-top:7px;line-height:1.6}
+.stat.ok{color:rgba(150,220,160,.85)}
+.stat.err{color:rgba(235,140,140,.9)}
+
+/* ---------- إيقاف التأثيرات (للأجهزة الضعيفة) ---------- */
+body.no-fx .card{animation:none;backdrop-filter:none}
+body.no-fx .card:hover{transform:none}
+body.no-fx .card .sheen{display:none}
+body.no-fx .head .dot{animation:none}
+body.no-fx .gauge .val,body.no-fx .bar i,body.no-fx .clock-sec i{transition:opacity .2s linear}
+body.no-fx .clock-time .sep{animation:none}
+
+/* ---------- تنسيقات مكمّلة ---------- */
+.row{padding:8px 11px;margin-bottom:6px}
+.sect{margin-top:12px}
+.sect-h{margin-bottom:7px}
+.sz{direction:ltr;unicode-bidi:isolate}
+.disk-top .dn{direction:ltr;unicode-bidi:isolate}
+.p-head{padding:13px 16px 11px}
+.p-body{padding:4px 14px 10px}
+.p-foot .foot-btns{margin-inline-start:auto;display:flex;gap:6px}
+.p-foot .foot-btns button{
+  padding:5px 10px;border-radius:8px;font-size:10.5px;font-family:inherit;cursor:pointer;
+  border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.04);color:rgba(244,241,234,.7);transition:.2s;
+}
+.p-foot .foot-btns button:hover{background:rgba(216,184,119,.16);border-color:rgba(216,184,119,.45);color:#fff}
+
+/* ---------- ضبط نهائي ---------- */
+.card{border-color:rgba(216,184,119,.26)}
+.card:hover{border-color:rgba(216,184,119,.42)}
+.row{padding:7px 10px;margin-bottom:5px}
+.row .ico{width:22px;height:22px;border-radius:6px}
+.row .nm{font-size:11.5px}
+.row .sz{font-size:9.5px}
+.sect{margin-top:11px}
+.ctrl{padding:8px 10px;margin-bottom:6px}
+.ctrl .lbl{font-size:11.5px}
+.btn{padding:9px;font-size:11.5px}
+.p-head{padding:12px 15px 10px}
+.stat{margin-top:6px;font-size:10px}
+.chip{font-size:11px;padding:6px 10px}
+
+.p-foot .link{
+  background:none;border:0;color:rgba(216,184,119,.65);font-size:10px;font-family:inherit;
+  cursor:pointer;padding:0 6px;text-decoration:underline;text-underline-offset:2px;
+}
+.p-foot .link:hover{color:var(--gold-2)}
+.row{padding:6px 10px;margin-bottom:5px}
+.row .ico{width:20px;height:20px}
+.row .nm{font-size:11px}
+.sect{margin-top:9px}
+.ctrl{padding:7px 10px;margin-bottom:5px}
+.p-body{padding:2px 14px 8px}
+.p-head{padding:11px 15px 9px}
+
+.row{padding:5px 10px;margin-bottom:4px}
+.row .ico{width:18px;height:18px}
+.sect{margin-top:8px}
+.sect-h{margin-bottom:6px}
+.ctrl{padding:7px 10px;margin-bottom:4px}
+.p-head{padding:9px 15px 8px}
+.btn{padding:8px}
+.stat{margin-top:4px}
+.p-logo{width:28px;height:28px}
