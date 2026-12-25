@@ -20,9 +20,13 @@ const DEFS = {
   ram:   { name: 'الذاكرة',          w: 288, h: 162 },
   disk:  { name: 'الأقراص',          w: 320, h: 200 },
   net:   { name: 'الشبكة',           w: 300, h: 176 },
-  temp:  { name: 'حرارة المعالج',    w: 288, h: 162 }
+  temp:  { name: 'حرارة المعالج',    w: 288, h: 162 },
+  calendar:  { name: 'التقويم',                w: 300, h: 312 },
+  slideshow: { name: 'عرض الصور',              w: 330, h: 240 },
+  clean:     { name: 'تنظيف الملفات المؤقتة',  w: 312, h: 236 },
+  ramclean:  { name: 'تحرير الذاكرة',          w: 292, h: 196 }
 };
-const ORDER_DEFAULT = ['clock', 'cpu', 'gpu', 'ram', 'disk', 'net', 'temp'];
+const ORDER_DEFAULT = ['clock', 'cpu', 'gpu', 'ram', 'disk', 'net', 'temp', 'calendar', 'slideshow', 'clean', 'ramclean'];
 
 const ICONS = {
   clock: '<circle cx="12" cy="12" r="8.4"/><path d="M12 7.6v4.6l3 1.9"/>',
@@ -31,7 +35,11 @@ const ICONS = {
   ram:   '<rect x="2.6" y="7.4" width="18.8" height="9.2" rx="1.8"/><path d="M6.6 16.6v2.2M11 16.6v2.2M15.4 16.6v2.2M7 10.4v3.2M11 10.4v3.2M15 10.4v3.2"/>',
   disk:  '<ellipse cx="12" cy="7.2" rx="7.4" ry="3"/><path d="M4.6 7.2v9.6c0 1.7 3.3 3 7.4 3s7.4-1.3 7.4-3V7.2"/><path d="M4.6 12c0 1.7 3.3 3 7.4 3s7.4-1.3 7.4-3"/>',
   net:   '<path d="M3.4 14.6a12.4 12.4 0 0 1 17.2 0M6.6 17.6a7.8 7.8 0 0 1 10.8 0"/><circle cx="12" cy="20" r="1.1"/>',
-  temp:  '<path d="M14 14.3V5.4a2 2 0 1 0-4 0v8.9a4 4 0 1 0 4 0z"/><path d="M12 9v6"/>'
+  temp:  '<path d="M14 14.3V5.4a2 2 0 1 0-4 0v8.9a4 4 0 1 0 4 0z"/><path d="M12 9v6"/>',
+  calendar: '<rect x="3.4" y="5" width="17.2" height="15.6" rx="2.4"/><path d="M3.4 9.6h17.2M8 3.4v3.2M16 3.4v3.2"/>',
+  slideshow: '<rect x="3" y="5.2" width="18" height="13.6" rx="2.2"/><path d="M3 15l4.4-4.2 3.4 3.2 3.2-3.6L21 15"/><circle cx="8.2" cy="9" r="1.2"/>',
+  clean: '<path d="M9 3.6h6l-.7 5.2h-4.6z"/><path d="M8.4 8.8h7.2l1.2 11.6H7.2z"/><path d="M10 12.4v5M14 12.4v5"/>',
+  ramclean: '<path d="M12 3.4c2.9 3.6 5 6.4 5 9.2a5 5 0 0 1-10 0c0-2.8 2.1-5.6 5-9.2z"/><path d="M12 9.6c1.2 1.5 2 2.6 2 3.8a2 2 0 0 1-4 0c0-1.2.8-2.3 2-3.8z"/>'
 };
 function icon(id, size) {
   const s = size || 14;
@@ -44,7 +52,7 @@ function defaultLayout() {
   return {
     order: ORDER_DEFAULT.slice(),
     visible: { clock: true, cpu: true, gpu: true, ram: true, disk: true, net: true, temp: true },
-    opacity: 1, effects: true, autoUpdate: true, clockSkin: 'gold'
+    opacity: 1, effects: true, autoUpdate: true, clockSkin: 'gold', sizes: {}, slideshowDir: ''
   };
 }
 function readLocal() {
@@ -70,13 +78,32 @@ const api = {
   async hideSelf() { if (HAS_TAURI) { try { await T.window.getCurrentWindow().hide(); } catch (e) { } } },
   async openPanel() { if (HAS_TAURI) { try { await T.core.invoke('open_panel'); } catch (e) { } } },
   async quit() { if (HAS_TAURI) { try { await T.core.invoke('quit_app'); } catch (e) { } } },
-  async version() { if (HAS_TAURI) { try { return await T.core.invoke('app_version'); } catch (e) { } } return '1.0.2'; },
+  async version() { if (HAS_TAURI) { try { return await T.core.invoke('app_version'); } catch (e) { } } return '1.1.0'; },
   async checkUpdates() {
     if (HAS_TAURI) { try { return await T.core.invoke('check_updates'); } catch (e) { return { state: 'error', message: String(e) }; } }
     return { state: 'demo' };
   },
   async installUpdate() { if (HAS_TAURI) { try { return await T.core.invoke('install_update'); } catch (e) { return { state: 'error', message: String(e) }; } } return { state: 'demo' }; },
-  async openRepo() { if (HAS_TAURI) { try { await T.core.invoke('open_repo'); } catch (e) { } } }
+  async openRepo() { if (HAS_TAURI) { try { await T.core.invoke('open_repo'); } catch (e) { } } },
+  async scanTemp() {
+    if (HAS_TAURI) { try { return await T.core.invoke('scan_temp'); } catch (e) { return { total: 0, items: [] }; } }
+    return { total: 1288490188, items: [{ label: 'ملفات المستخدم المؤقتة', path: '%TEMP%', size: 966367641 }, { label: 'مخبأ المتصفح', path: '%LOCALAPPDATA%', size: 322122547 }] };
+  },
+  async cleanTemp() {
+    if (HAS_TAURI) { try { return await T.core.invoke('clean_temp'); } catch (e) { return { freed: 0, files: 0, items: [] }; } }
+    return { freed: 1288490188, files: 1842, items: [] };
+  },
+  async trimRam() {
+    if (HAS_TAURI) { try { return await T.core.invoke('trim_ram'); } catch (e) { return { freed: 0, processes: 0 }; } }
+    return { freed: 889192448, processes: 96 };
+  },
+  async getAutostart() { if (HAS_TAURI) { try { return await T.core.invoke('get_autostart'); } catch (e) { return false; } } return false; },
+  async setAutostart(on) { if (HAS_TAURI) { try { return await T.core.invoke('set_autostart', { on: on }); } catch (e) { return false; } } return on; },
+  async pickFolder() { if (HAS_TAURI) { try { return await T.core.invoke('pick_folder'); } catch (e) { return null; } } return 'C:\\Users\\Medo\\Pictures'; },
+  async listSlideshow() {
+    if (HAS_TAURI) { try { return await T.core.invoke('list_slideshow'); } catch (e) { return []; } }
+    return ['wall.png', 'icon.png'];
+  }
 };
 
 /* ---------------- بيانات تجريبية (للمعاينة فقط) ---------------- */
@@ -284,6 +311,35 @@ const BUILD = {
       '<div class="metric">' + ringSVG('temp', 0) +
       '<div class="side"><div class="sub" id="temp-state">—</div>' +
       '<div class="sub" id="temp-note">—</div></div></div></div>';
+  },
+  calendar: function () {
+    return '<div class="card"><div class="sheen"></div>' + head('التقويم', '') +
+      '<div class="cal-bar"><button class="cal-nav" data-nodrag data-cal="1">&#8249;</button>' +
+      '<span id="cal-title">—</span>' +
+      '<button class="cal-nav" data-nodrag data-cal="-1">&#8250;</button></div>' +
+      '<div class="cal-week">' + ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت']
+        .map(function (d) { return '<span>' + d + '</span>'; }).join('') + '</div>' +
+      '<div class="cal-grid" id="cal-grid"></div></div>';
+  },
+  slideshow: function () {
+    return '<div class="card"><div class="sheen"></div>' + head('عرض الصور', '') +
+      '<div class="slide-wrap" id="slide"><div class="slide-empty">لا توجد صور في المجلد المحدد.<br>اختر مجلدًا من لوحة التحكم.</div></div></div>';
+  },
+  clean: function () {
+    return '<div class="card"><div class="sheen"></div>' + head('تنظيف الملفات المؤقتة', '') +
+      '<div class="act-body"><div class="act-num" id="clean-size">—</div>' +
+      '<div class="sub" id="clean-note">جارٍ حساب الحجم…</div>' +
+      '<button class="act-btn" id="clean-go" data-nodrag>تنظيف الآن</button></div>' +
+      '<div class="rocket"><svg viewBox="0 0 48 48" fill="none" stroke="url(#rgold)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<defs><linearGradient id="rgold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3dfae"/><stop offset="1" stop-color="#c9a15c"/></linearGradient></defs>' +
+      '<path d="M24 7c5.6 4.8 8.4 10.4 8.4 16.8 0 3.7-1 6.6-2.8 8.4H18.4c-1.8-1.8-2.8-4.7-2.8-8.4C15.6 17.4 18.4 11.8 24 7z"/>' +
+      '<circle cx="24" cy="19.6" r="3.1"/><path d="M15.8 27l-4.2 7 6.2-1.2M32.2 27l4.2 7-6.2-1.2M21 35.4l3 7.6 3-7.6"/></svg></div></div>';
+  },
+  ramclean: function () {
+    return '<div class="card"><div class="sheen"></div>' + head('تحرير الذاكرة', '') +
+      '<div class="act-body"><div class="act-num" id="ram-num">—</div>' +
+      '<div class="sub" id="ram-note">الذاكرة المستخدمة الآن</div>' +
+      '<button class="act-btn" id="ram-go" data-nodrag>تحرير الذاكرة</button></div></div>';
   }
 };
 
@@ -296,6 +352,14 @@ const FROZEN = (function () {
   return d;
 })();
 function nowDate() { return FROZEN ? new Date(FROZEN) : new Date(); }
+
+function fmtSize(bytes) {
+  const b = Number(bytes) || 0;
+  if (b >= 1073741824) return (b / 1073741824).toFixed(2) + ' جيجابايت';
+  if (b >= 1048576) return (b / 1048576).toFixed(0) + ' ميجابايت';
+  if (b >= 1024) return (b / 1024).toFixed(0) + ' كيلوبايت';
+  return b + ' بايت';
+}
 
 const UPDATE = {
   clock: function (root) {
@@ -381,6 +445,26 @@ const UPDATE = {
     const hist = d.netHistory || [];
     setSpark(root, 'net', hist, Math.max(1, Math.max.apply(null, hist.concat([1]))));
   },
+  calendar: function (root, view) {
+    const now = new Date();
+    const y = view.getFullYear(), mo = view.getMonth();
+    let title = '';
+    try { title = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' }).format(view); }
+    catch (e) { title = mo + 1 + ' / ' + y; }
+    const t = root.querySelector('#cal-title');
+    if (t) t.textContent = title;
+    const grid = root.querySelector('#cal-grid');
+    if (!grid) return;
+    const first = new Date(y, mo, 1).getDay();
+    const days = new Date(y, mo + 1, 0).getDate();
+    let html = '';
+    for (let i = 0; i < first; i++) html += '<span class="cal-d cal-empty"></span>';
+    for (let d = 1; d <= days; d++) {
+      const today = (d === now.getDate() && mo === now.getMonth() && y === now.getFullYear());
+      html += '<span class="cal-d' + (today ? ' today' : '') + '">' + d + '</span>';
+    }
+    grid.innerHTML = html;
+  },
   temp: function (root, d) {
     if (!d.temp || d.temp.available === false) {
       setRing(root, 'temp', 0, '—');
@@ -410,11 +494,13 @@ async function bootWidget(id) {
 
   let L = await api.getLayout();
   applyLook(card, L);
+  applyScale(L, id);
   if (HAS_TAURI) {
     try {
       T.event.listen('layout-changed', async function () {
         L = await api.getLayout();
         applyLook(card, L);
+        applyScale(L, id);
       });
     } catch (e) { }
   }
@@ -432,6 +518,141 @@ async function bootWidget(id) {
     if (t.dataset.act === 'panel') api.openPanel();
     if (t.dataset.act === 'hide') { api.setVisible(id, false); api.hideSelf(); }
   });
+
+  if (id === 'calendar') {
+    let view = new Date();
+    const paint = function () { UPDATE.calendar(root, view); };
+    paint();
+    root.addEventListener('click', function (e) {
+      const b = e.target.closest('[data-cal]');
+      if (!b) return;
+      view = new Date(view.getFullYear(), view.getMonth() + parseInt(b.dataset.cal, 10), 1);
+      paint();
+    });
+    setInterval(function () {
+      const n = new Date();
+      if (n.getDate() !== root.dataset.day) { root.dataset.day = n.getDate(); paint(); }
+    }, 60000);
+    return;
+  }
+
+  if (id === 'slideshow') {
+    const wrap = root.querySelector('#slide');
+    let list = [], idx = 0, timer = null, fails = 0;
+    const show = function (i) {
+      if (!list.length) return;
+      idx = i % list.length;
+      const src = HAS_TAURI ? T.core.convertFileSrc(list[idx]) : list[idx];
+      const img = document.createElement('img');
+      img.className = 'slide-img';
+      img.onload = function () {
+        const em = wrap.querySelector('.slide-empty');
+        if (em) em.remove();
+        const old = wrap.querySelectorAll('.slide-img');
+        old.forEach(function (o) { o.classList.remove('on'); });
+        img.classList.add('on');
+        setTimeout(function () {
+          wrap.querySelectorAll('.slide-img:not(.on)').forEach(function (o) { o.remove(); });
+        }, 950);
+        fails = 0;
+      };
+      img.onerror = function () {
+        img.remove();
+        fails++;
+        if (fails < list.length) show(idx + 1);
+      };
+      img.src = src;
+      wrap.appendChild(img);
+    };
+    const load = async function () {
+      list = (await api.listSlideshow()) || [];
+      wrap.querySelectorAll('.slide-img').forEach(function (o) { o.remove(); });
+      if (!list.length) {
+        wrap.innerHTML = '<div class="slide-empty">لا توجد صور في المجلد المحدد.<br>اختر مجلدًا من لوحة التحكم.</div>';
+        return;
+      }
+      show(0);
+      if (timer) clearInterval(timer);
+      timer = setInterval(function () { show(idx + 1); }, 7000);
+    };
+    load();
+    if (HAS_TAURI) {
+      try { T.event.listen('layout-changed', load); } catch (e) { }
+    }
+    return;
+  }
+
+  if (id === 'clean') {
+    const sizeEl = root.querySelector('#clean-size');
+    const noteEl = root.querySelector('#clean-note');
+    const btn = root.querySelector('#clean-go');
+    const cardEl = root.querySelector('.card');
+    let phase = 'scan';
+    const scan = async function () {
+      phase = 'scan';
+      btn.disabled = true;
+      btn.style.display = '';
+      btn.textContent = 'جارٍ الحساب…';
+      noteEl.textContent = 'يتم فحص مجلدات الملفات المؤقتة';
+      const r = await api.scanTemp();
+      const total = (r && r.total) || 0;
+      sizeEl.textContent = fmtSize(total);
+      if (total <= 0) {
+        noteEl.textContent = 'لا توجد ملفات مؤقتة تستحق التنظيف.';
+        btn.style.display = 'none';
+        return;
+      }
+      noteEl.textContent = 'جاهز للتنظيف — راجع الحجم ثم أكّد';
+      btn.disabled = false;
+      btn.textContent = 'تنظيف الآن';
+      phase = 'ready';
+    };
+    btn.addEventListener('click', async function () {
+      if (phase === 'ready') {
+        phase = 'confirm';
+        noteEl.textContent = 'سيُحذف ما سبق حسابه فقط: ملفات مؤقتة ومخابئ. لا مستندات، ولا سلة محذوفات، ولا كلمات مرور أو كوكيز.';
+        btn.textContent = 'تأكيد التنظيف';
+        return;
+      }
+      if (phase === 'confirm') {
+        phase = 'running';
+        btn.disabled = true;
+        btn.style.display = 'none';
+        noteEl.textContent = 'جارٍ التنظيف…';
+        cardEl.classList.add('cleaning');
+        const r = await api.cleanTemp();
+        cardEl.classList.remove('cleaning');
+        sizeEl.textContent = fmtSize((r && r.freed) || 0);
+        noteEl.textContent = 'تم حذف ' + ((r && r.files) || 0) + ' ملفًا من الملفات المؤقتة';
+        setTimeout(scan, 3000);
+      }
+    });
+    scan();
+    return;
+  }
+
+  if (id === 'ramclean') {
+    const numEl = root.querySelector('#ram-num');
+    const noteEl = root.querySelector('#ram-note');
+    const btn = root.querySelector('#ram-go');
+    const refresh = async function () {
+      try {
+        const d = await api.stats();
+        numEl.textContent = gb(d.ram.used) + ' جيجابايت';
+      } catch (e) { }
+    };
+    refresh();
+    btn.addEventListener('click', async function () {
+      btn.disabled = true;
+      noteEl.textContent = 'جارٍ تحرير الذاكرة…';
+      const r = await api.trimRam();
+      numEl.textContent = fmtSize((r && r.freed) || 0);
+      noteEl.textContent = 'تم تحرير هذه الكمية من الذاكرة';
+      btn.disabled = false;
+      setTimeout(function () { noteEl.textContent = 'الذاكرة المستخدمة الآن'; refresh(); }, 5000);
+    });
+    return;
+  }
 
   if (id === 'clock') {
     let skin = P.get('skin') || L.clockSkin || 'gold';
@@ -453,6 +674,11 @@ async function bootWidget(id) {
   setInterval(loop, 1000);
 }
 
+function applyScale(L, id) {
+  const sc = { small: 0.85, large: 1.18 }[(L.sizes || {})[id]] || 1;
+  document.body.style.zoom = sc;
+}
+
 function applyLook(card, L) {
   const op = typeof L.opacity === 'number' ? L.opacity : 1;
   if (card) {
@@ -469,6 +695,7 @@ async function bootPanel() {
   PL = await api.getLayout();
   if (!PL.order || !PL.order.length) PL = defaultLayout();
   const ver = await api.version();
+  if (PL.autostart == null) { PL.autostart = await api.getAutostart(); }
   renderPanel(ver);
   const headEl = document.querySelector('.p-head');
   if (headEl) headEl.addEventListener('mousedown', function (e) {
@@ -484,7 +711,11 @@ function rowsHTML() {
     return '<div class="row' + (on ? '' : ' off') + '">' +
       '<div class="ico">' + icon(id, 13) + '</div>' +
       '<div class="nm">' + d.name + '</div>' +
-      '<div class="sz" dir="ltr">' + d.w + '×' + d.h + '</div>' +
+      '<div class="sizes">' + ['small', 'medium', 'large'].map(function (sz) {
+        const cur = (PL.sizes && PL.sizes[id]) || 'medium';
+        return '<button class="szb' + (cur === sz ? ' on' : '') + '" data-size="' + sz + '" data-for="' + id + '">' +
+          ({ small: 'ص', medium: 'م', large: 'ك' })[sz] + '</button>';
+      }).join('') + '</div>' +
       '<div class="arr"><button data-move="' + id + '" data-dir="-1" title="تحريك للأعلى">&#9650;</button>' +
       '<button data-move="' + id + '" data-dir="1" title="تحريك للأسفل">&#9660;</button></div>' +
       '<div class="sw' + (on ? ' on' : '') + '" data-toggle="' + id + '"></div>' +
@@ -537,6 +768,17 @@ function renderPanel(ver) {
     '<button class="btn" id="chk">التحقق من وجود تحديث</button>' +
     '<div class="stat" id="upd-stat">الإصدار الحالي ' + ver + '</div>' +
     '</div>' +
+    '<div class="sect"><div class="sect-h">النظام</div>' +
+    '<div class="ctrl"><span class="lbl">البدء مع ويندوز</span>' +
+    '<div class="sw' + (PL.autostart ? ' on' : '') + '" id="auto"></div></div>' +
+    '<div class="stat">أيقونة البرنامج تظهر بجانب الساعة؛ منها تفتح اللوحة أو تُنهي البرنامج.</div>' +
+    '</div>' +
+    '<div class="sect"><div class="sect-h">مجلد الصور</div>' +
+    '<div class="ctrl" style="flex-direction:column;align-items:stretch;gap:7px">' +
+    '<span class="lbl" style="font-size:10.5px;word-break:break-all;color:rgba(244,241,234,.6)" id="ss-dir">' +
+    (PL.slideshowDir ? PL.slideshowDir : 'لم يُحدَّد بعد') + '</span>' +
+    '<button class="btn ghost" id="ss-pick">تغيير المجلد</button>' +
+    '</div></div>' +
     '</div>' +
     '<div class="p-foot"><span class="ver">الإصدار ' + ver + '</span>' +
     '<button class="link" id="repo">صفحة الإصدارات</button>' +
@@ -604,6 +846,35 @@ function bindPanel() {
     await api.saveLayout(PL);
     const verTxt = (root.querySelector('.p-foot .ver') || {}).textContent || 'الإصدار 1.0.0';
     renderPanel(verTxt.replace('الإصدار ', ''));
+  });
+
+  root.querySelectorAll('[data-size]').forEach(function (el) {
+    el.addEventListener('click', async function () {
+      const id = el.dataset.for;
+      PL.sizes = PL.sizes || {};
+      PL.sizes[id] = el.dataset.size;
+      root.querySelectorAll('[data-for="' + id + '"]').forEach(function (o) { o.classList.toggle('on', o === el); });
+      await api.saveLayout(PL);
+    });
+  });
+
+  const auto = root.querySelector('#auto');
+  if (auto) auto.addEventListener('click', async function () {
+    const on = !auto.classList.contains('on');
+    auto.classList.toggle('on', on);
+    PL.autostart = on;
+    await api.setAutostart(on);
+    await api.saveLayout(PL);
+  });
+
+  const pick = root.querySelector('#ss-pick');
+  if (pick) pick.addEventListener('click', async function () {
+    const dir = await api.pickFolder();
+    if (!dir) return;
+    PL.slideshowDir = dir;
+    const el = root.querySelector('#ss-dir');
+    if (el) el.textContent = dir;
+    await api.saveLayout(PL);
   });
 
   const quit = root.querySelector('#quit');
