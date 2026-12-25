@@ -78,7 +78,7 @@ const api = {
   async hideSelf() { if (HAS_TAURI) { try { await T.window.getCurrentWindow().hide(); } catch (e) { } } },
   async openPanel() { if (HAS_TAURI) { try { await T.core.invoke('open_panel'); } catch (e) { } } },
   async quit() { if (HAS_TAURI) { try { await T.core.invoke('quit_app'); } catch (e) { } } },
-  async version() { if (HAS_TAURI) { try { return await T.core.invoke('app_version'); } catch (e) { } } return '1.1.0'; },
+  async version() { if (HAS_TAURI) { try { return await T.core.invoke('app_version'); } catch (e) { } } return '1.1.1'; },
   async checkUpdates() {
     if (HAS_TAURI) { try { return await T.core.invoke('check_updates'); } catch (e) { return { state: 'error', message: String(e) }; } }
     return { state: 'demo' };
