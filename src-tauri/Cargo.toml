@@ -1,6 +1,6 @@
 [package]
 name = "ghonem-widgets"
-version = "1.0.0"
+version = "1.0.2"
 edition = "2021"
 description = "Ghonem Widgets - desktop widgets for Windows 10/11"
 
