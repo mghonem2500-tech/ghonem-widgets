@@ -15,7 +15,7 @@ const REPO: &str = "ghonem-widgets";
 
 fn widget_size(id: &str) -> (f64, f64) {
     match id {
-        "clock" => (300.0, 152.0),
+        "clock" => (244.0, 262.0),
         "disk" => (320.0, 200.0),
         "net" => (300.0, 176.0),
         _ => (288.0, 162.0),
@@ -47,6 +47,12 @@ struct Layout {
     effects: bool,
     #[serde(default = "yes", rename = "autoUpdate")]
     auto_update: bool,
+    #[serde(default = "skin_default", rename = "clockSkin")]
+    clock_skin: String,
+}
+
+fn skin_default() -> String {
+    "gold".to_string()
 }
 
 fn one() -> f64 {
@@ -69,6 +75,7 @@ impl Default for Layout {
             opacity: 1.0,
             effects: true,
             auto_update: true,
+            clock_skin: skin_default(),
         }
     }
 }
@@ -637,7 +644,7 @@ fn spawn_widget(app: &AppHandle, id: &str, pos: [f64; 2]) -> tauri::Result<()> {
         &label,
         WebviewUrl::App(format!("index.html?w={}", id).into()),
     )
-    .title("ودجة")
+    .title("Medo Widgets")
     .inner_size(w, h)
     .position(pos[0], pos[1])
     .decorations(false)
@@ -659,7 +666,7 @@ fn open_panel_window(app: &AppHandle) -> tauri::Result<()> {
         return Ok(());
     }
     WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html?panel=1".into()))
-        .title("ودجات النظام")
+        .title("Medo Widgets")
         .inner_size(460.0, 700.0)
         .decorations(false)
         .transparent(true)
