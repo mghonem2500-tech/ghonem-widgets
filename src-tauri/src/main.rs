@@ -6,7 +6,11 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use sysinfo::{Disks, Networks, System};
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+
+mod tools;
 
 const OWNER: &str = "mghonem2500-tech";
 const REPO: &str = "ghonem-widgets";
@@ -15,15 +19,36 @@ const REPO: &str = "ghonem-widgets";
 
 fn widget_size(id: &str) -> (f64, f64) {
     match id {
-        "clock" => (244.0, 262.0),
+        "clock" => (250.0, 300.0),
         "disk" => (320.0, 200.0),
         "net" => (300.0, 176.0),
+        "calendar" => (300.0, 312.0),
+        "slideshow" => (330.0, 240.0),
+        "clean" => (312.0, 236.0),
+        "ramclean" => (292.0, 196.0),
         _ => (288.0, 162.0),
     }
 }
 
+fn scale_for(size: &str) -> f64 {
+    match size {
+        "small" => 0.85,
+        "large" => 1.18,
+        _ => 1.0,
+    }
+}
+
+fn widget_size_in(id: &str, layout: &Layout) -> (f64, f64) {
+    let (w, h) = widget_size(id);
+    let s = scale_for(layout.sizes.get(id).map(|x| x.as_str()).unwrap_or("medium"));
+    ((w * s).round(), (h * s).round())
+}
+
 fn default_order() -> Vec<String> {
-    ["clock", "cpu", "gpu", "ram", "disk", "net", "temp"]
+    [
+        "clock", "cpu", "gpu", "ram", "disk", "net", "temp", "calendar", "slideshow", "clean",
+        "ramclean",
+    ]
         .iter()
         .map(|s| s.to_string())
         .collect()
@@ -49,10 +74,27 @@ struct Layout {
     auto_update: bool,
     #[serde(default = "skin_default", rename = "clockSkin")]
     clock_skin: String,
+    #[serde(default)]
+    sizes: HashMap<String, String>,
+    #[serde(default, rename = "slideshowDir")]
+    slideshow_dir: String,
+    #[serde(default)]
+    autostart: bool,
 }
 
 fn skin_default() -> String {
     "gold".to_string()
+}
+
+fn default_pictures_dir() -> String {
+    std::env::var_os("USERPROFILE")
+        .map(|p| {
+            std::path::PathBuf::from(p)
+                .join("Pictures")
+                .to_string_lossy()
+                .to_string()
+        })
+        .unwrap_or_default()
 }
 
 fn one() -> f64 {
@@ -76,6 +118,9 @@ impl Default for Layout {
             effects: true,
             auto_update: true,
             clock_skin: skin_default(),
+            sizes: HashMap::new(),
+            slideshow_dir: default_pictures_dir(),
+            autostart: false,
         }
     }
 }
@@ -443,6 +488,7 @@ fn save_layout(app: AppHandle, state: State<AppState>, layout: Layout) {
         *cur = next;
     }
     state.save();
+    apply_sizes(&app, &state);
     let _ = app.emit("layout-changed", serde_json::json!({}));
 }
 
@@ -630,6 +676,64 @@ fn download_and_swap(app: &AppHandle, url: &str) -> Result<(), String> {
     Ok(())
 }
 
+
+/* ============================ أدوات التنظيف والذاكرة ============================ */
+
+#[tauri::command]
+fn scan_temp() -> serde_json::Value {
+    let r = tools::scan();
+    serde_json::json!({ "total": r.total, "items": r.items })
+}
+
+#[tauri::command]
+fn clean_temp() -> serde_json::Value {
+    let r = tools::clean();
+    serde_json::json!({ "freed": r.freed, "files": r.files, "items": r.items })
+}
+
+#[tauri::command]
+fn trim_ram(state: State<AppState>) -> serde_json::Value {
+    let (freed, procs) = tools::trim_working_sets();
+    {
+        let mut sp = state.sampler.lock().unwrap();
+        let _ = sp.sample();
+    }
+    serde_json::json!({ "freed": freed, "processes": procs })
+}
+
+#[tauri::command]
+fn get_autostart() -> bool {
+    tools::autostart_enabled()
+}
+
+#[tauri::command]
+fn set_autostart(on: bool) -> bool {
+    tools::set_autostart(on)
+}
+
+#[tauri::command]
+fn list_slideshow(state: State<AppState>) -> Vec<String> {
+    let dir = state.layout.lock().unwrap().slideshow_dir.clone();
+    tools::list_images(&dir, 200)
+}
+
+#[tauri::command]
+fn pick_folder() -> Option<String> {
+    rfd::FileDialog::new()
+        .pick_folder()
+        .map(|p| p.to_string_lossy().to_string())
+}
+
+fn apply_sizes(app: &AppHandle, state: &AppState) {
+    let l = state.layout.lock().unwrap().clone();
+    for id in default_order() {
+        if let Some(w) = app.get_webview_window(&format!("w-{}", id)) {
+            let (ww, hh) = widget_size_in(&id, &l);
+            let _ = w.set_size(tauri::LogicalSize::new(ww, hh));
+        }
+    }
+}
+
 /* ============================ النوافذ ============================ */
 
 fn spawn_widget(app: &AppHandle, id: &str, pos: [f64; 2]) -> tauri::Result<()> {
@@ -638,7 +742,11 @@ fn spawn_widget(app: &AppHandle, id: &str, pos: [f64; 2]) -> tauri::Result<()> {
         let _ = w.show();
         return Ok(());
     }
-    let (w, h) = widget_size(id);
+    let (w, h) = {
+        let st = app.state::<AppState>();
+        let l = st.layout.lock().unwrap().clone();
+        widget_size_in(id, &l)
+    };
     WebviewWindowBuilder::new(
         app,
         &label,
@@ -698,7 +806,7 @@ fn next_free_slot(app: &AppHandle, id: &str) -> [f64; 2] {
             continue;
         }
         if let Some(p) = layout.positions.get(wid) {
-            let (_, h) = widget_size(wid);
+            let (_, h) = widget_size_in(wid, &layout);
             if wid == id {
                 return *p;
             }
@@ -707,7 +815,7 @@ fn next_free_slot(app: &AppHandle, id: &str) -> [f64; 2] {
             }
             continue;
         }
-        let (w, h) = widget_size(wid);
+        let (w, h) = widget_size_in(wid, &layout);
         if y + h > bottom {
             x -= w + gap;
             y = top + 24.0;
@@ -717,7 +825,7 @@ fn next_free_slot(app: &AppHandle, id: &str) -> [f64; 2] {
         }
         y += h + gap;
     }
-    let (w, _) = widget_size(id);
+    let (w, _) = widget_size_in(id, &layout);
     [x - w, y]
 }
 
@@ -735,7 +843,14 @@ fn main() {
             app_version,
             check_updates,
             install_update,
-            open_repo
+            open_repo,
+            scan_temp,
+            clean_temp,
+            trim_ram,
+            get_autostart,
+            set_autostart,
+            list_slideshow,
+            pick_folder
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -772,6 +887,47 @@ fn main() {
                 let _ = spawn_widget(&handle, &id, pos);
             }
             let _ = open_panel_window(&handle);
+
+            // أيقونة بجانب الساعة
+            let show_i = MenuItem::with_id(app, "show", "لوحة التحكم", true, None::<&str>)?;
+            let hide_i = MenuItem::with_id(app, "hide", "إخفاء كل الودجات", true, None::<&str>)?;
+            let quit_i = MenuItem::with_id(app, "quit", "إنهاء البرنامج", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&show_i, &hide_i, &quit_i])?;
+            let mut tb = TrayIconBuilder::with_id("main")
+                .menu(&menu)
+                .tooltip("Medo Widgets")
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "show" => {
+                        let _ = open_panel_window(app);
+                    }
+                    "hide" => {
+                        for id in default_order() {
+                            if let Some(w) = app.get_webview_window(&format!("w-{}", id)) {
+                                let _ = w.hide();
+                            }
+                        }
+                    }
+                    "quit" => {
+                        state_save(app);
+                        app.exit(0);
+                    }
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        let _ = open_panel_window(tray.app_handle());
+                    }
+                });
+            if let Some(icon) = app.default_window_icon() {
+                tb = tb.icon(icon.clone());
+            }
+            let _ = tb.build(app);
+
             Ok(())
         })
         .on_window_event(|window, event| {
