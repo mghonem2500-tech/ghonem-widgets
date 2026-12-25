@@ -1,0 +1,49 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build
+        working-directory: src-tauri
+        run: cargo build --release
+
+      - name: Prepare asset
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item src-tauri/target/release/ghonem-widgets.exe dist/ghonem-widgets.exe
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/ghonem-widgets.exe
+          name: ${{ github.ref_name }}
+          generate_release_notes: true
+
+      - name: Keep only the two newest releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release list --limit 100 --json tagName,createdAt \
+            --jq 'sort_by(.createdAt) | reverse | .[2:] | .[].tagName' > old.txt
+          while read -r tag; do
+            if [ -n "$tag" ]; then
+              echo "deleting $tag"
+              gh release delete "$tag" --yes --cleanup-tag || true
+            fi
+          done < old.txt
