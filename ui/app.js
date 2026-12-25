@@ -14,7 +14,7 @@ const DEMO = !HAS_TAURI || FORCE_DEMO;
 
 /* ---------------- تعريف الودجات ---------------- */
 const DEFS = {
-  clock: { name: 'الساعة والتاريخ', w: 300, h: 152 },
+  clock: { name: 'الساعة',          w: 250, h: 300 },
   cpu:   { name: 'المعالج',         w: 288, h: 162 },
   gpu:   { name: 'كارت الشاشة',      w: 288, h: 162 },
   ram:   { name: 'الذاكرة',          w: 288, h: 162 },
@@ -44,7 +44,7 @@ function defaultLayout() {
   return {
     order: ORDER_DEFAULT.slice(),
     visible: { clock: true, cpu: true, gpu: true, ram: true, disk: true, net: true, temp: true },
-    opacity: 1, effects: true, autoUpdate: true
+    opacity: 1, effects: true, autoUpdate: true, clockSkin: 'gold'
   };
 }
 function readLocal() {
@@ -70,7 +70,7 @@ const api = {
   async hideSelf() { if (HAS_TAURI) { try { await T.window.getCurrentWindow().hide(); } catch (e) { } } },
   async openPanel() { if (HAS_TAURI) { try { await T.core.invoke('open_panel'); } catch (e) { } } },
   async quit() { if (HAS_TAURI) { try { await T.core.invoke('quit_app'); } catch (e) { } } },
-  async version() { if (HAS_TAURI) { try { return await T.core.invoke('app_version'); } catch (e) { } } return '1.0.0'; },
+  async version() { if (HAS_TAURI) { try { return await T.core.invoke('app_version'); } catch (e) { } } return '1.0.2'; },
   async checkUpdates() {
     if (HAS_TAURI) { try { return await T.core.invoke('check_updates'); } catch (e) { return { state: 'error', message: String(e) }; } }
     return { state: 'demo' };
@@ -175,6 +175,64 @@ function speed(bps) {
   return nf0.format(bps) + ' ب/ث';
 }
 
+
+/* ---------------- أشكال الساعة ---------------- */
+const SKINS = {
+  gold:   { name: 'ذهبي كلاسيكي', rim: 'gold',   dial: 'dark',  numerals: 'latin',  hands: 'gold' },
+  arabic: { name: 'أرقام عربية',  rim: 'gold',   dial: 'warm',  numerals: 'arabic', hands: 'gold' },
+  glass:  { name: 'زجاجي حديث',   rim: 'thin',   dial: 'glass', numerals: 'none',   hands: 'slim' },
+  night:  { name: 'ليل فاخر',     rim: 'double', dial: 'night', numerals: 'none',   hands: 'gold' }
+};
+const SKIN_ORDER = ['gold', 'arabic', 'glass', 'night'];
+const AR_DIGITS = ['١٢', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩', '١٠', '١١'];
+
+function faceSVG(skinId) {
+  const k = SKINS[skinId] || SKINS.gold;
+  const dial = { dark: 'url(#dg-dark)', warm: 'url(#dg-warm)', glass: 'url(#dg-glass)', night: 'url(#dg-night)' }[k.dial];
+  let out = '<svg class="face" viewBox="0 0 200 200"><defs>' +
+    '<radialGradient id="dg-dark" cx="35%" cy="25%" r="85%"><stop offset="0" stop-color="#2b2e38"/><stop offset="1" stop-color="#0c0d12"/></radialGradient>' +
+    '<radialGradient id="dg-warm" cx="35%" cy="25%" r="85%"><stop offset="0" stop-color="#3a3128"/><stop offset="1" stop-color="#120e0a"/></radialGradient>' +
+    '<radialGradient id="dg-glass" cx="35%" cy="22%" r="85%"><stop offset="0" stop-color="rgba(70,80,96,.55)"/><stop offset="1" stop-color="rgba(10,12,18,.75)"/></radialGradient>' +
+    '<radialGradient id="dg-night" cx="40%" cy="30%" r="85%"><stop offset="0" stop-color="#14161d"/><stop offset="1" stop-color="#05060a"/></radialGradient>' +
+    '<linearGradient id="lg-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3dfae"/><stop offset="1" stop-color="#c9a15c"/></linearGradient>' +
+    '</defs>';
+  if (k.rim === 'double') {
+    out += '<circle cx="100" cy="100" r="96" fill="none" stroke="url(#lg-gold)" stroke-width="1.4" opacity=".9"/>' +
+           '<circle cx="100" cy="100" r="89" fill="none" stroke="rgba(216,184,119,.28)" stroke-width=".8"/>';
+  } else if (k.rim === 'thin') {
+    out += '<circle cx="100" cy="100" r="96" fill="none" stroke="rgba(255,255,255,.18)" stroke-width=".8"/>';
+  } else {
+    out += '<circle cx="100" cy="100" r="96" fill="none" stroke="url(#lg-gold)" stroke-width="2.6" opacity=".95"/>' +
+           '<circle cx="100" cy="100" r="91" fill="none" stroke="rgba(216,184,119,.18)" stroke-width=".8"/>';
+  }
+  out += '<circle cx="100" cy="100" r="86" fill="' + dial + '"/>';
+  for (let i = 0; i < 60; i++) {
+    const a = i * 6 * Math.PI / 180;
+    const major = i % 5 === 0;
+    const r1 = major ? 70 : 76, r2 = 80;
+    const x1 = 100 + r1 * Math.sin(a), y1 = 100 - r1 * Math.cos(a);
+    const x2 = 100 + r2 * Math.sin(a), y2 = 100 - r2 * Math.cos(a);
+    const op = major ? .85 : .28, w = major ? 1.8 : .7;
+    out += '<line x1="' + x1.toFixed(2) + '" y1="' + y1.toFixed(2) + '" x2="' + x2.toFixed(2) + '" y2="' + y2.toFixed(2) +
+      '" stroke="' + (k.dial === 'glass' ? 'rgba(255,255,255,' + op + ')' : 'rgba(243,223,174,' + op + ')') + '" stroke-width="' + w + '" stroke-linecap="round"/>';
+  }
+  if (k.numerals !== 'none') {
+    for (let i = 0; i < 12; i++) {
+      const a = i * 30 * Math.PI / 180;
+      const x = 100 + 56 * Math.sin(a), y = 100 - 56 * Math.cos(a);
+      const label = k.numerals === 'arabic' ? AR_DIGITS[i] : (i === 0 ? '12' : String(i));
+      out += '<text x="' + x.toFixed(2) + '" y="' + y.toFixed(2) + '" text-anchor="middle" dominant-baseline="central" font-size="' +
+        (k.numerals === 'arabic' ? 13 : 12) + '" fill="rgba(243,223,174,.86)" font-weight="300">' + label + '</text>';
+    }
+  }
+  const hc = k.hands === 'slim' ? 'rgba(255,255,255,.85)' : 'url(#lg-gold)';
+  out += '<g class="hand" id="h-hour"><line x1="100" y1="106" x2="100" y2="58" stroke="' + hc + '" stroke-width="' + (k.hands === 'slim' ? 3 : 4.6) + '" stroke-linecap="round"/></g>';
+  out += '<g class="hand" id="h-min"><line x1="100" y1="110" x2="100" y2="34" stroke="' + hc + '" stroke-width="' + (k.hands === 'slim' ? 2 : 3) + '" stroke-linecap="round"/></g>';
+  out += '<g class="hand" id="h-sec"><line x1="100" y1="118" x2="100" y2="26" stroke="' + (k.dial === 'glass' ? 'rgba(255,255,255,.7)' : '#f3dfae') + '" stroke-width="1.1" stroke-linecap="round"/></g>';
+  out += '<circle cx="100" cy="100" r="4" fill="url(#lg-gold)"/><circle cx="100" cy="100" r="1.6" fill="#0c0d12"/></svg>';
+  return out;
+}
+
 /* ---------------- بناء الودجات ---------------- */
 function head(name, badge) {
   return '<div class="head"><span class="dot"></span><span class="name">' + name + '</span>' +
@@ -187,11 +245,10 @@ function head(name, badge) {
 
 const BUILD = {
   clock: function () {
-    return '<div class="card clock"><div class="sheen"></div>' + head('الساعة والتاريخ', '') +
-      '<div class="clock-time" id="ct">--:--:--</div>' +
+    return '<div class="card clock"><div class="sheen"></div>' + head('الساعة', '') +
+      '<div class="face-wrap" id="face">' + faceSVG('gold') + '</div>' +
       '<div class="clock-date" id="cd">—</div>' +
-      '<div class="clock-hijri" id="ch">—</div>' +
-      '<div class="clock-sec"><i id="cs"></i></div></div>';
+      '<div class="clock-hijri" id="ch">—</div></div>';
   },
   cpu: function () {
     return '<div class="card"><div class="sheen"></div>' + head('المعالج', '<span id="cpu-badge">—</span>') +
@@ -233,27 +290,26 @@ const BUILD = {
 const UPDATE = {
   clock: function (root) {
     const now = new Date();
-    const p2 = function (n) { return String(n).padStart(2, '0'); };
-    const ct = root.querySelector('#ct');
-    if (ct) ct.textContent = p2(now.getHours()) + ':' + p2(now.getMinutes()) + ':' + p2(now.getSeconds());
+    const h = now.getHours() % 12, m = now.getMinutes(), sec = now.getSeconds() + now.getMilliseconds() / 1000;
+    const setHand = function (id, deg) {
+      const el = root.querySelector('#' + id);
+      if (el) el.style.transform = 'rotate(' + deg.toFixed(2) + 'deg)';
+    };
+    setHand('h-hour', (h + m / 60) * 30);
+    setHand('h-min', (m + sec / 60) * 6);
+    setHand('h-sec', sec * 6);
     const cd = root.querySelector('#cd');
     if (cd) {
       try {
-        cd.textContent = new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
-          weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
-        }).format(now);
+        cd.textContent = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
       } catch (e) { cd.textContent = now.toDateString(); }
     }
     const ch = root.querySelector('#ch');
     if (ch) {
       try {
-        ch.textContent = new Intl.DateTimeFormat('ar-EG-u-ca-islamic-umalqura-nu-latn', {
-          day: 'numeric', month: 'long', year: 'numeric'
-        }).format(now) + ' هـ';
+        ch.textContent = new Intl.DateTimeFormat('ar-EG-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }).format(now) + ' هـ';
       } catch (e) { ch.textContent = ''; }
     }
-    const cs = root.querySelector('#cs');
-    if (cs) cs.style.width = ((now.getSeconds() / 60) * 100).toFixed(2) + '%';
   },
   cpu: function (root, d) {
     setRing(root, 'cpu', d.cpu.usage);
@@ -342,10 +398,15 @@ async function bootWidget(id) {
   root.innerHTML = BUILD[id]();
   const card = root.querySelector('.card');
 
-  const L = await api.getLayout();
+  let L = await api.getLayout();
   applyLook(card, L);
   if (HAS_TAURI) {
-    try { T.event.listen('layout-changed', async function () { applyLook(card, await api.getLayout()); }); } catch (e) { }
+    try {
+      T.event.listen('layout-changed', async function () {
+        L = await api.getLayout();
+        applyLook(card, L);
+      });
+    } catch (e) { }
   }
 
   root.addEventListener('mousedown', function (e) {
@@ -363,9 +424,14 @@ async function bootWidget(id) {
   });
 
   if (id === 'clock') {
-    const tickClock = function () { UPDATE.clock(root); };
-    tickClock();
-    setInterval(tickClock, 250);
+    let skin = P.get('skin') || L.clockSkin || 'gold';
+    const paint = function () {
+      const wrap = root.querySelector('#face');
+      if (wrap && wrap.dataset.skin !== skin) { wrap.dataset.skin = skin; wrap.innerHTML = faceSVG(skin); }
+      UPDATE.clock(root);
+    };
+    paint();
+    setInterval(paint, 100);
     return;
   }
   const loop = async function () {
@@ -416,6 +482,13 @@ function rowsHTML() {
   }).join('');
 }
 
+function skinsHTML() {
+  const cur = PL.clockSkin || 'gold';
+  return SKIN_ORDER.map(function (k) {
+    return '<div class="chip' + (k === cur ? ' active' : '') + '" data-skin="' + k + '">' + SKINS[k].name + '</div>';
+  }).join('');
+}
+
 function chipsHTML() {
   const hidden = PL.order.filter(function (id) { return PL.visible[id] === false; });
   if (!hidden.length) return '';
@@ -430,12 +503,14 @@ function renderPanel(ver) {
     '<div class="panel">' +
     '<div class="p-head">' +
     '<div class="p-logo">' + icon('cpu', 16) + '</div>' +
-    '<div><div class="p-title">ودجات النظام</div><div class="p-sub">تحكّم كامل فيما يظهر على سطح المكتب</div></div>' +
+    '<div><div class="p-title">Medo Widgets</div><div class="p-sub">تحكّم كامل فيما يظهر على سطح المكتب</div></div>' +
     '<div class="p-x" id="p-close" title="إخفاء اللوحة">&#10005;</div>' +
     '</div>' +
     '<div class="p-body">' +
     '<div class="sect"><div class="sect-h">الودجات</div>' + rowsHTML() +
     (chipsHTML() ? '<div class="chips" style="margin-top:9px">' + chipsHTML() + '</div>' : '') + '</div>' +
+    (PL.visible.clock === false ? '' :
+      '<div class="sect"><div class="sect-h">شكل الساعة</div><div class="chips" id="skins">' + skinsHTML() + '</div></div>') +
     '<div class="sect"><div class="sect-h">المظهر</div>' +
     '<div class="ctrl" style="flex-direction:column;align-items:stretch">' +
     '<div style="display:flex;align-items:center;gap:8px"><span class="lbl">شفافية الخلفية</span>' +
@@ -466,6 +541,7 @@ function bindPanel() {
   root.querySelector('#p-close').addEventListener('click', function () { api.hideSelf(); });
   bindRows();
   bindChips();
+  bindSkins();
 
   const op = root.querySelector('#op');
   if (op) op.addEventListener('input', function () {
@@ -545,6 +621,8 @@ function bindRows() {
       refreshChips();
       await api.setVisible(id, on);
       await api.saveLayout(PL);
+      const sk = document.getElementById('skins');
+      if (sk) { sk.parentElement.style.display = (PL.visible.clock === false) ? 'none' : ''; }
     });
   });
   document.querySelectorAll('[data-move]').forEach(function (el) {
@@ -567,6 +645,16 @@ function bindChips() {
       await api.saveLayout(PL);
       rebindList();
       refreshChips();
+    });
+  });
+}
+
+function bindSkins() {
+  document.querySelectorAll('[data-skin]').forEach(function (el) {
+    el.addEventListener('click', async function () {
+      PL.clockSkin = el.dataset.skin;
+      document.querySelectorAll('[data-skin]').forEach(function (x) { x.classList.toggle('active', x === el); });
+      await api.saveLayout(PL);
     });
   });
 }
