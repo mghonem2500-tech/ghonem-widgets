@@ -25,14 +25,27 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item src-tauri/target/release/ghonem-widgets.exe dist/ghonem-widgets.exe
+          Copy-Item src-tauri/target/release/ghonem-widgets.exe "dist/Medo Widgets.exe"
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/ghonem-widgets.exe
+          files: "dist/Medo Widgets.exe"
           name: ${{ github.ref_name }}
           generate_release_notes: true
+
+      - name: Remove any stale asset names
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "${GITHUB_REF_NAME}" --json assets --jq '.assets[].name' > assets.txt || true
+          while read -r name; do
+            if [ -n "$name" ] && [ "$name" != "Medo Widgets.exe" ]; then
+              echo "removing stale asset $name"
+              gh release delete-asset "${GITHUB_REF_NAME}" "$name" -y || true
+            fi
+          done < assets.txt
 
       - name: Keep only the two newest releases
         shell: bash
