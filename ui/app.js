@@ -287,9 +287,19 @@ const BUILD = {
   }
 };
 
+const FROZEN = (function () {
+  const t = P.get('t');
+  if (!t) return null;
+  const parts = t.split(':').map(Number);
+  const d = new Date();
+  d.setHours(parts[0] || 0, parts[1] || 0, parts[2] || 0, 0);
+  return d;
+})();
+function nowDate() { return FROZEN ? new Date(FROZEN) : new Date(); }
+
 const UPDATE = {
   clock: function (root) {
-    const now = new Date();
+    const now = nowDate();
     const h = now.getHours() % 12, m = now.getMinutes(), sec = now.getSeconds() + now.getMilliseconds() / 1000;
     const setHand = function (id, deg) {
       const el = root.querySelector('#' + id);
