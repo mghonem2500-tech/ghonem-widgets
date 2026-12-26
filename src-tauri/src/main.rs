@@ -682,13 +682,33 @@ fn download_and_swap(app: &AppHandle, url: &str) -> Result<(), String> {
 #[tauri::command]
 fn scan_temp() -> serde_json::Value {
     let r = tools::scan();
-    serde_json::json!({ "total": r.total, "items": r.items })
+    serde_json::json!({
+        "total": r.total,
+        "items": r.items,
+        "skipped": r.skipped,
+        "nonce": r.nonce
+    })
 }
 
 #[tauri::command]
-fn clean_temp() -> serde_json::Value {
-    let r = tools::clean();
-    serde_json::json!({ "freed": r.freed, "files": r.files, "items": r.items })
+fn clean_temp(nonce: String) -> serde_json::Value {
+    match tools::clean(&nonce) {
+        Ok(r) => serde_json::json!({
+            "ok": true,
+            "freed": r.freed,
+            "files": r.files,
+            "items": r.items,
+            "skipped": r.skipped
+        }),
+        Err(e) => serde_json::json!({
+            "ok": false,
+            "error": e,
+            "freed": 0,
+            "files": 0,
+            "items": [],
+            "skipped": []
+        }),
+    }
 }
 
 #[tauri::command]
