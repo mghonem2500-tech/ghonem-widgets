@@ -1,6 +1,8 @@
 // أدوات النظام: تنظيف الملفات المؤقتة، تحرير الذاكرة، البدء مع ويندوز
 use serde::Serialize;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 
 #[derive(Serialize, Clone)]
 pub struct CleanItem {
@@ -13,6 +15,8 @@ pub struct CleanItem {
 pub struct CleanReport {
     pub total: u64,
     pub items: Vec<CleanItem>,
+    pub skipped: Vec<String>,
+    pub nonce: String,
 }
 
 #[derive(Serialize, Clone)]
@@ -20,6 +24,7 @@ pub struct CleanResult {
     pub freed: u64,
     pub files: u64,
     pub items: Vec<CleanItem>,
+    pub skipped: Vec<String>,
 }
 
 /// أسماء ملفات لا تُلمس أبدًا مهما كان مسارها
@@ -33,6 +38,27 @@ const FORBIDDEN: [&str; 8] = [
     "Cookies-journal",
     "Local State",
 ];
+
+/// بوابة التنظيف: آخر فحص ناجح (الرمز + الحجم الذي رآه المستخدم)
+static GATE: Mutex<Option<(String, u64)>> = Mutex::new(None);
+static COUNTER: AtomicU64 = AtomicU64::new(1);
+
+const MAX_SKIPPED: usize = 50;
+
+fn new_nonce() -> String {
+    let n = COUNTER.fetch_add(1, Ordering::SeqCst);
+    let t = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0);
+    format!("{:016x}{:016x}", t, n ^ 0x9e37_79b9_7f4a_7c15)
+}
+
+fn note_skipped(out: &mut Vec<String>, p: &Path) {
+    if out.len() < MAX_SKIPPED {
+        out.push(p.to_string_lossy().to_string());
+    }
+}
 
 /// جذور مسموح بها فقط: مجلدات مؤقتة أو مخابئ معروفة
 fn allowed_roots() -> Vec<(String, PathBuf)> {
@@ -75,7 +101,22 @@ fn allowed_roots() -> Vec<(String, PathBuf)> {
             }
         }
     }
-    out
+
+    // إزالة التكرار: نفس المجلد لا يُحسب ولا يُنظَّف مرتين
+    let mut seen: Vec<String> = Vec::new();
+    let mut uniq: Vec<(String, PathBuf)> = Vec::new();
+    for (label, p) in out {
+        let key = std::fs::canonicalize(&p)
+            .map(|c| c.to_string_lossy().to_string())
+            .unwrap_or_else(|_| p.to_string_lossy().to_string())
+            .to_lowercase();
+        if seen.iter().any(|s| *s == key) {
+            continue;
+        }
+        seen.push(key);
+        uniq.push((label, p));
+    }
+    uniq
 }
 
 fn is_forbidden(path: &Path) -> bool {
@@ -88,13 +129,26 @@ fn is_forbidden(path: &Path) -> bool {
     }
 }
 
-fn is_symlink(path: &Path) -> bool {
-    std::fs::symlink_metadata(path)
-        .map(|m| m.file_type().is_symlink())
-        .unwrap_or(true)
+/// نقطة إعادة تحليل: رابط أو junction أو mount point — لا يُتبع أبدًا
+fn is_reparse_point(path: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+        match std::fs::symlink_metadata(path) {
+            Ok(m) => m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0,
+            Err(_) => true,
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        std::fs::symlink_metadata(path)
+            .map(|m| m.file_type().is_symlink())
+            .unwrap_or(true)
+    }
 }
 
-fn dir_size(path: &Path, budget: &mut u64) -> u64 {
+fn dir_size(path: &Path, budget: &mut u64, skipped: &mut Vec<String>) -> u64 {
     if *budget == 0 {
         return 0;
     }
@@ -105,13 +159,17 @@ fn dir_size(path: &Path, budget: &mut u64) -> u64 {
     };
     for e in rd.flatten() {
         let p = e.path();
-        if is_symlink(&p) || is_forbidden(&p) {
+        if is_forbidden(&p) {
+            continue;
+        }
+        if is_reparse_point(&p) {
+            note_skipped(skipped, &p);
             continue;
         }
         match e.metadata() {
             Ok(m) => {
                 if m.is_dir() {
-                    total += dir_size(&p, budget);
+                    total += dir_size(&p, budget, skipped);
                 } else if m.is_file() {
                     total += m.len();
                     *budget = budget.saturating_sub(1);
@@ -123,7 +181,7 @@ fn dir_size(path: &Path, budget: &mut u64) -> u64 {
     total
 }
 
-fn clear_dir(path: &Path, freed: &mut u64, files: &mut u64, budget: &mut u64) {
+fn clear_dir(path: &Path, freed: &mut u64, files: &mut u64, budget: &mut u64, skipped: &mut Vec<String>) {
     if *budget == 0 {
         return;
     }
@@ -133,13 +191,17 @@ fn clear_dir(path: &Path, freed: &mut u64, files: &mut u64, budget: &mut u64) {
     };
     for e in rd.flatten() {
         let p = e.path();
-        if is_symlink(&p) || is_forbidden(&p) {
+        if is_forbidden(&p) {
+            continue;
+        }
+        if is_reparse_point(&p) {
+            note_skipped(skipped, &p);
             continue;
         }
         match e.metadata() {
             Ok(m) => {
                 if m.is_dir() {
-                    clear_dir(&p, freed, files, budget);
+                    clear_dir(&p, freed, files, budget, skipped);
                     let _ = std::fs::remove_dir(&p);
                 } else if m.is_file() {
                     let len = m.len();
@@ -155,12 +217,14 @@ fn clear_dir(path: &Path, freed: &mut u64, files: &mut u64, budget: &mut u64) {
     }
 }
 
+/// يفحص ويصدر رمزًا واحدًا صالحًا لتنظيف واحد فقط
 pub fn scan() -> CleanReport {
     let mut items = Vec::new();
+    let mut skipped = Vec::new();
     let mut total = 0u64;
     for (label, path) in allowed_roots() {
         let mut budget = 60_000u64;
-        let size = dir_size(&path, &mut budget);
+        let size = dir_size(&path, &mut budget, &mut skipped);
         if size > 0 {
             total += size;
             items.push(CleanItem {
@@ -170,18 +234,42 @@ pub fn scan() -> CleanReport {
             });
         }
     }
-    CleanReport { total, items }
+    let nonce = new_nonce();
+    *GATE.lock().unwrap() = Some((nonce.clone(), total));
+    CleanReport {
+        total,
+        items,
+        skipped,
+        nonce,
+    }
 }
 
-pub fn clean() -> CleanResult {
+/// لا ينظّف إلا برمز فحص مطابق، ولا يُستخدم الرمز مرتين
+pub fn clean(nonce: &str) -> Result<CleanResult, String> {
+    {
+        let mut g = GATE.lock().unwrap();
+        let (stored, total) = match g.as_ref() {
+            Some((n, t)) => (n.clone(), *t),
+            None => return Err("لم يُجرَ فحص قبل التنظيف. أعد الفحص أولًا.".into()),
+        };
+        if nonce.trim().is_empty() || stored != nonce.trim() {
+            return Err("رمز الفحص غير مطابق. أعد الفحص ثم أكّد.".into());
+        }
+        if total == 0 {
+            return Err("الفحص لم يجد ملفات مؤقتة تستحق التنظيف.".into());
+        }
+        *g = None; // يُستهلك الرمز: لا إعادة استخدام ولا إعادة تشغيل
+    }
+
     let mut items = Vec::new();
+    let mut skipped = Vec::new();
     let mut freed_total = 0u64;
     let mut files_total = 0u64;
     for (label, path) in allowed_roots() {
         let mut freed = 0u64;
         let mut files = 0u64;
         let mut budget = 60_000u64;
-        clear_dir(&path, &mut freed, &mut files, &mut budget);
+        clear_dir(&path, &mut freed, &mut files, &mut budget, &mut skipped);
         if freed > 0 {
             freed_total += freed;
             files_total += files;
@@ -192,11 +280,12 @@ pub fn clean() -> CleanResult {
             });
         }
     }
-    CleanResult {
+    Ok(CleanResult {
         freed: freed_total,
         files: files_total,
         items,
-    }
+        skipped,
+    })
 }
 
 /* ---------------- تحرير الذاكرة (تصغير مجموعات العمل فقط) ---------------- */
