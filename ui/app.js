@@ -78,7 +78,7 @@ const api = {
   async hideSelf() { if (HAS_TAURI) { try { await T.window.getCurrentWindow().hide(); } catch (e) { } } },
   async openPanel() { if (HAS_TAURI) { try { await T.core.invoke('open_panel'); } catch (e) { } } },
   async quit() { if (HAS_TAURI) { try { await T.core.invoke('quit_app'); } catch (e) { } } },
-  async version() { if (HAS_TAURI) { try { return await T.core.invoke('app_version'); } catch (e) { } } return '1.1.3'; },
+  async version() { if (HAS_TAURI) { try { return await T.core.invoke('app_version'); } catch (e) { } } return '1.1.4'; },
   async checkUpdates() {
     if (HAS_TAURI) { try { return await T.core.invoke('check_updates'); } catch (e) { return { state: 'error', message: String(e) }; } }
     return { state: 'demo' };
@@ -86,12 +86,12 @@ const api = {
   async installUpdate() { if (HAS_TAURI) { try { return await T.core.invoke('install_update'); } catch (e) { return { state: 'error', message: String(e) }; } } return { state: 'demo' }; },
   async openRepo() { if (HAS_TAURI) { try { await T.core.invoke('open_repo'); } catch (e) { } } },
   async scanTemp() {
-    if (HAS_TAURI) { try { return await T.core.invoke('scan_temp'); } catch (e) { return { total: 0, items: [] }; } }
-    return { total: 1288490188, items: [{ label: 'ملفات المستخدم المؤقتة', path: '%TEMP%', size: 966367641 }, { label: 'مخبأ المتصفح', path: '%LOCALAPPDATA%', size: 322122547 }] };
+    if (HAS_TAURI) { try { return await T.core.invoke('scan_temp'); } catch (e) { return { total: 0, items: [], nonce: '' }; } }
+    return { total: 1288490188, items: [{ label: 'ملفات المستخدم المؤقتة', path: '%TEMP%', size: 966367641 }, { label: 'مخبأ المتصفح', path: '%LOCALAPPDATA%', size: 322122547 }], nonce: 'demo' };
   },
-  async cleanTemp() {
-    if (HAS_TAURI) { try { return await T.core.invoke('clean_temp'); } catch (e) { return { freed: 0, files: 0, items: [] }; } }
-    return { freed: 1288490188, files: 1842, items: [] };
+  async cleanTemp(nonce) {
+    if (HAS_TAURI) { try { return await T.core.invoke('clean_temp', { nonce: String(nonce || '') }); } catch (e) { return { ok: false, error: String(e), freed: 0, files: 0, items: [] }; } }
+    return { ok: true, freed: 1288490188, files: 1842, items: [] };
   },
   async trimRam() {
     if (HAS_TAURI) { try { return await T.core.invoke('trim_ram'); } catch (e) { return { freed: 0, processes: 0 }; } }
@@ -588,16 +588,19 @@ async function bootWidget(id) {
     const btn = root.querySelector('#clean-go');
     const cardEl = root.querySelector('.card');
     let phase = 'scan';
+    let nonce = '';
     const scan = async function () {
       phase = 'scan';
+      nonce = '';
       btn.disabled = true;
       btn.style.display = '';
       btn.textContent = 'جارٍ الحساب…';
       noteEl.textContent = 'يتم فحص مجلدات الملفات المؤقتة';
       const r = await api.scanTemp();
       const total = (r && r.total) || 0;
+      nonce = (r && r.nonce) || '';
       sizeEl.textContent = fmtSize(total);
-      if (total <= 0) {
+      if (total <= 0 || !nonce) {
         noteEl.textContent = 'لا توجد ملفات مؤقتة تستحق التنظيف.';
         btn.style.display = 'none';
         return;
@@ -620,8 +623,17 @@ async function bootWidget(id) {
         btn.style.display = 'none';
         noteEl.textContent = 'جارٍ التنظيف…';
         cardEl.classList.add('cleaning');
-        const r = await api.cleanTemp();
+        const r = await api.cleanTemp(nonce);
         cardEl.classList.remove('cleaning');
+        nonce = '';
+        if (r && r.ok === false) {
+          noteEl.textContent = (r && r.error) || 'تعذّر التنظيف. أعد الفحص.';
+          btn.disabled = false;
+          btn.style.display = '';
+          phase = 'scan';
+          setTimeout(scan, 1500);
+          return;
+        }
         sizeEl.textContent = fmtSize((r && r.freed) || 0);
         noteEl.textContent = 'تم حذف ' + ((r && r.files) || 0) + ' ملفًا من الملفات المؤقتة';
         setTimeout(scan, 3000);
